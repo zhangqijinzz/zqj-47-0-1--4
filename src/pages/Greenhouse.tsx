@@ -7,9 +7,10 @@ import PixelPot from "@/components/PixelPot"
 import WeatherEffects from "@/components/WeatherEffects"
 import PlantingModal from "@/components/PlantingModal"
 import WateringAnimation from "@/components/WateringAnimation"
+import EnvironmentPresets from "@/components/EnvironmentPresets"
 import { Plus, Calendar, Cloud, Sun, CloudRain, Snowflake, Star, Cloudy, Music, Volume2, VolumeX } from "lucide-react"
 import type { WeatherType, TimeOfDay, WindowsillType, BgMusicType } from "@/types"
-import { motion } from "framer-motion"
+import { motion, AnimatePresence } from "framer-motion"
 
 const WEATHER_ICONS: Record<WeatherType, typeof Sun> = {
   sunny: Sun,
@@ -74,13 +75,26 @@ export default function Greenhouse() {
   const hasCheckedIn = checkinData.lastCheckin === today
 
   const bg = TIME_BG[environment.timeOfDay]
+  const sceneKey = `${environment.timeOfDay}-${environment.weather}-${environment.windowsill}`
 
   const handleWaterComplete = useCallback(() => {
     setWateringPlant(null)
   }, [])
 
   return (
-    <div className="min-h-screen relative overflow-hidden" style={{ background: bg.sky }}>
+    <div className="min-h-screen relative overflow-hidden">
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={sceneKey}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.8, ease: "easeInOut" }}
+          className="absolute inset-0"
+          style={{ background: bg.sky }}
+        />
+      </AnimatePresence>
+
       <WeatherEffects weather={environment.weather} timeOfDay={environment.timeOfDay} />
 
       <div className="relative z-10 flex flex-col min-h-screen">
@@ -116,58 +130,67 @@ export default function Greenhouse() {
 
         <div className="flex-1 flex items-end justify-center pb-20 px-4">
           <div className="w-full max-w-2xl">
-            <div
-              className="relative rounded-t-2xl p-6 min-h-[320px] flex items-end justify-center gap-4 flex-wrap"
-              style={{
-                background: `linear-gradient(180deg, transparent 0%, ${bg.sill}33 100%)`,
-              }}
-            >
-              {plants.length === 0 ? (
-                <div className="text-center py-16">
-                  <p className="text-4xl mb-3">🌱</p>
-                  <p
-                    className="text-stone-500 text-lg"
-                    style={{ fontFamily: "'ZCOOL QingKe HuangYou', cursive" }}
-                  >
-                    温室空空的，种点什么吧
-                  </p>
-                </div>
-              ) : (
-                plants.map((plant) => (
-                  <motion.div
-                    key={plant.id}
-                    className="flex flex-col items-center cursor-pointer group"
-                    whileHover={{ y: -4 }}
-                    onClick={() => navigate(`/plant/${plant.id}`)}
-                  >
-                    <div className="relative">
-                      <PixelPlant type={plant.type} stage={plant.stage} size={56} />
-                      <WateringAnimation
-                        active={wateringPlant === plant.id}
-                        onComplete={handleWaterComplete}
-                      />
-                    </div>
-                    <PixelPot style={plant.potStyle} width={56} />
-                    <span
-                      className="text-xs mt-1 text-stone-600 group-hover:text-green-700 transition-colors"
-                      style={{ fontFamily: "'Noto Sans SC', sans-serif" }}
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`sill-${sceneKey}`}
+                initial={{ opacity: 0.5 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0.5 }}
+                transition={{ duration: 0.6 }}
+                className="relative rounded-t-2xl p-6 min-h-[320px] flex items-end justify-center gap-4 flex-wrap"
+                style={{
+                  background: `linear-gradient(180deg, transparent 0%, ${bg.sill}33 100%)`,
+                }}
+              >
+                {plants.length === 0 ? (
+                  <div className="text-center py-16">
+                    <p className="text-4xl mb-3">🌱</p>
+                    <p
+                      className="text-stone-500 text-lg"
+                      style={{ fontFamily: "'ZCOOL QingKe HuangYou', cursive" }}
                     >
-                      {plant.name}
-                    </span>
-                    <div className="w-12 h-1 rounded-full bg-stone-300 mt-1 overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{ width: `${plant.growthProgress}%`, backgroundColor: "#4A7C59" }}
-                      />
-                    </div>
-                  </motion.div>
-                ))
-              )}
-            </div>
+                      温室空空的，种点什么吧
+                    </p>
+                  </div>
+                ) : (
+                  plants.map((plant) => (
+                    <motion.div
+                      key={plant.id}
+                      className="flex flex-col items-center cursor-pointer group"
+                      whileHover={{ y: -4 }}
+                      onClick={() => navigate(`/plant/${plant.id}`)}
+                    >
+                      <div className="relative">
+                        <PixelPlant type={plant.type} stage={plant.stage} size={56} />
+                        <WateringAnimation
+                          active={wateringPlant === plant.id}
+                          onComplete={handleWaterComplete}
+                        />
+                      </div>
+                      <PixelPot style={plant.potStyle} width={56} />
+                      <span
+                        className="text-xs mt-1 text-stone-600 group-hover:text-green-700 transition-colors"
+                        style={{ fontFamily: "'Noto Sans SC', sans-serif" }}
+                      >
+                        {plant.name}
+                      </span>
+                      <div className="w-12 h-1 rounded-full bg-stone-300 mt-1 overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{ width: `${plant.growthProgress}%`, backgroundColor: "#4A7C59" }}
+                        />
+                      </div>
+                    </motion.div>
+                  ))
+                )}
+              </motion.div>
+            </AnimatePresence>
 
-            <div
+            <motion.div
+              key={`sill-bar-${sceneKey}`}
               className="h-6 rounded-b-2xl"
               style={{ backgroundColor: bg.sill }}
+              transition={{ duration: 0.6 }}
             />
           </div>
         </div>
@@ -188,6 +211,12 @@ export default function Greenhouse() {
             className="fixed bottom-16 left-0 right-0 z-40 px-4 pb-4"
           >
             <div className="max-w-md mx-auto rounded-2xl p-4 pixel-border" style={{ backgroundColor: "rgba(245,240,232,0.97)" }}>
+              <div className="mb-4">
+                <EnvironmentPresets timeOfDay={environment.timeOfDay} />
+              </div>
+
+              <div className="h-px bg-stone-200 mb-3" />
+
               <div className="mb-3">
                 <p className="text-xs font-bold text-stone-500 mb-2">天气</p>
                 <div className="flex gap-2">

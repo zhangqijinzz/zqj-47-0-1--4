@@ -12,6 +12,7 @@ import type {
   WindowsillType,
   BgMusicType,
   TimeOfDay,
+  EnvironmentPreset,
 } from "@/types"
 import { GROWTH_THRESHOLDS, STAGE_ORDER } from "@/types"
 
@@ -22,6 +23,7 @@ const STORAGE_KEYS = {
   collection: "pixel-greenhouse-collection",
   checkinData: "pixel-greenhouse-checkin",
   focusSessions: "pixel-greenhouse-focus",
+  presets: "pixel-greenhouse-presets",
 }
 
 function loadFromStorage<T>(key: string, fallback: T): T {
@@ -65,6 +67,27 @@ const DEFAULT_ENVIRONMENT: Environment = {
   bgMusic: "none",
   timeOfDay: "morning",
 }
+
+const DEFAULT_PRESETS: EnvironmentPreset[] = [
+  {
+    id: "preset-morning",
+    name: "清晨时光",
+    environment: { windowsill: "wooden", weather: "sunny", bgMusic: "piano", timeOfDay: "morning" },
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: "preset-rainy",
+    name: "雨天静谧",
+    environment: { windowsill: "marble", weather: "rainy", bgMusic: "rain", timeOfDay: "afternoon" },
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: "preset-night",
+    name: "星夜森林",
+    environment: { windowsill: "concrete", weather: "starry", bgMusic: "forest", timeOfDay: "night" },
+    createdAt: new Date().toISOString(),
+  },
+]
 
 function calculateStage(progress: number): GrowthStage {
   for (let i = STAGE_ORDER.length - 1; i >= 0; i--) {
@@ -164,6 +187,7 @@ interface GreenhouseStore {
   collection: CollectionEntry[]
   checkinData: CheckinData
   focusSessions: FocusSession[]
+  presets: EnvironmentPreset[]
 
   addPlant: (type: PlantType, name: string, potStyle: PotStyle) => void
   waterPlant: (plantId: string, habitId: string, habitName: string) => void
@@ -183,6 +207,12 @@ interface GreenhouseStore {
 
   addFocusSession: (durationMinutes: number, plantId: string) => void
 
+  savePreset: (name: string) => void
+  applyPreset: (presetId: string) => void
+  renamePreset: (presetId: string, newName: string) => void
+  updatePreset: (presetId: string) => void
+  deletePreset: (presetId: string) => void
+
   _persist: () => void
 }
 
@@ -193,6 +223,7 @@ export const useGreenhouseStore = create<GreenhouseStore>((set, get) => {
   const initialCollection = loadFromStorage<CollectionEntry[]>(STORAGE_KEYS.collection, DEFAULT_COLLECTION)
   const initialCheckin = loadFromStorage<CheckinData>(STORAGE_KEYS.checkinData, { lastCheckin: "", streak: 0 })
   const initialFocus = loadFromStorage<FocusSession[]>(STORAGE_KEYS.focusSessions, [])
+  const initialPresets = loadFromStorage<EnvironmentPreset[]>(STORAGE_KEYS.presets, DEFAULT_PRESETS)
 
   const runCollectionCheck = (
     plants: Plant[],
@@ -215,6 +246,7 @@ export const useGreenhouseStore = create<GreenhouseStore>((set, get) => {
     collection: initialCollection,
     checkinData: initialCheckin,
     focusSessions: initialFocus,
+    presets: initialPresets,
 
     addPlant: (type, name, potStyle) => {
       set((state) => {
@@ -392,6 +424,58 @@ export const useGreenhouseStore = create<GreenhouseStore>((set, get) => {
       })
     },
 
+    savePreset: (name) => {
+      set((state) => {
+        const newPreset: EnvironmentPreset = {
+          id: `preset-${Date.now()}`,
+          name,
+          environment: { ...state.environment },
+          createdAt: new Date().toISOString(),
+        }
+        const presets = [...state.presets, newPreset]
+        saveToStorage(STORAGE_KEYS.presets, presets)
+        return { presets }
+      })
+    },
+
+    applyPreset: (presetId) => {
+      set((state) => {
+        const preset = state.presets.find((p) => p.id === presetId)
+        if (!preset) return state
+        const environment = { ...preset.environment }
+        saveToStorage(STORAGE_KEYS.environment, environment)
+        return { environment }
+      })
+    },
+
+    renamePreset: (presetId, newName) => {
+      set((state) => {
+        const presets = state.presets.map((p) =>
+          p.id === presetId ? { ...p, name: newName } : p
+        )
+        saveToStorage(STORAGE_KEYS.presets, presets)
+        return { presets }
+      })
+    },
+
+    updatePreset: (presetId) => {
+      set((state) => {
+        const presets = state.presets.map((p) =>
+          p.id === presetId ? { ...p, environment: { ...state.environment } } : p
+        )
+        saveToStorage(STORAGE_KEYS.presets, presets)
+        return { presets }
+      })
+    },
+
+    deletePreset: (presetId) => {
+      set((state) => {
+        const presets = state.presets.filter((p) => p.id !== presetId)
+        saveToStorage(STORAGE_KEYS.presets, presets)
+        return { presets }
+      })
+    },
+
     _persist: () => {
       const state = get()
       saveToStorage(STORAGE_KEYS.plants, state.plants)
@@ -400,6 +484,7 @@ export const useGreenhouseStore = create<GreenhouseStore>((set, get) => {
       saveToStorage(STORAGE_KEYS.collection, state.collection)
       saveToStorage(STORAGE_KEYS.checkinData, state.checkinData)
       saveToStorage(STORAGE_KEYS.focusSessions, state.focusSessions)
+      saveToStorage(STORAGE_KEYS.presets, state.presets)
     },
   }
 })

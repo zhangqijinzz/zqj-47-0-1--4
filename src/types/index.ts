@@ -51,6 +51,13 @@ export interface Environment {
   timeOfDay: TimeOfDay
 }
 
+export interface EnvironmentPreset {
+  id: string
+  name: string
+  environment: Environment
+  createdAt: string
+}
+
 export interface CollectionEntry {
   plantType: PlantType
   unlocked: boolean
